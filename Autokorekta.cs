@@ -41,6 +41,9 @@ static class Autokorekta
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
     [DllImport("kernel32.dll")] static extern IntPtr GetModuleHandle(string name);
+    [StructLayout(LayoutKind.Sequential)] struct LASTINPUTINFO { public uint cbSize, dwTime; }
+    [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LASTINPUTINFO li);
+    static volatile int ostatniHak;
 
     // ---------- stan ----------
     static Dictionary<string, string> zamiany = new Dictionary<string, string>();
@@ -69,6 +72,8 @@ static class Autokorekta
         try { if (!SetProcessDpiAwarenessContext((IntPtr)(-4))) SetProcessDPIAware(); } catch { try { SetProcessDPIAware(); } catch { } }
         Application.ThreadException += delegate (object s, System.Threading.ThreadExceptionEventArgs e) { Log("wyjatek: " + e.Exception.Message); };
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        // sprzątanie pamięci bez długich przestojów (długa pauza = Windows odłącza hak klawiatury)
+        try { System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency; } catch { }
         bool nowy; var mutex = new System.Threading.Mutex(true, "AutokorektaPL", out nowy);
         if (!nowy) { MessageBox.Show("Autokorekta już działa (ikona przy zegarze).", "Autokorekta"); return; }
 
@@ -77,6 +82,8 @@ static class Autokorekta
         katalog = dir;
         plikNauczone = Path.Combine(dir, "nauczone.txt");
         WczytajListy();
+        string pang = Path.Combine(dir, "angielskie.txt");
+        if (File.Exists(pang)) foreach (var l in File.ReadLines(pang, Encoding.UTF8)) { var s = l.Trim(); if (s.Length >= 4) ANGIELSKIE.Add(s); }
         var bajty = File.ReadAllBytes(Path.Combine(dir, "znane.bin"));
         znane = new ulong[bajty.Length / 8]; Buffer.BlockCopy(bajty, 0, znane, 0, bajty.Length); Array.Sort(znane);
         foreach (var line in File.ReadLines(Path.Combine(dir, "slownik.txt"), Encoding.UTF8))
@@ -90,9 +97,19 @@ static class Autokorekta
         var pozycjaWl = new ToolStripMenuItem("Włączona") { Checked = true, CheckOnClick = true };
         pozycjaWl.CheckedChanged += delegate { wlaczone = pozycjaWl.Checked; slowo.Clear(); UstawIkone(); };
         menu.Items.Add(pozycjaWl);
-        var pozycjaAnim = new ToolStripMenuItem("Animacja przy poprawce") { Checked = true, CheckOnClick = true };
-        pozycjaAnim.CheckedChanged += delegate { animacja = pozycjaAnim.Checked; };
+        WczytajUstawienia();
+        var pozycjaAnim = new ToolStripMenuItem("Animacja przy poprawce") { Checked = animacja, CheckOnClick = true };
+        pozycjaAnim.CheckedChanged += delegate { animacja = pozycjaAnim.Checked; ZapiszUstawienia(); };
         menu.Items.Add(pozycjaAnim);
+        var pozycjaWielkie = new ToolStripMenuItem("Wielka litera na początku zdania") { Checked = wielkieLitery, CheckOnClick = true };
+        pozycjaWielkie.CheckedChanged += delegate { wielkieLitery = pozycjaWielkie.Checked; ZapiszUstawienia(); };
+        menu.Items.Add(pozycjaWielkie);
+        var pozycjaInter = new ToolStripMenuItem("Podwójna spacja = kropka, spacje przed , ! ?") { Checked = interpunkcja, CheckOnClick = true };
+        pozycjaInter.CheckedChanged += delegate { interpunkcja = pozycjaInter.Checked; ZapiszUstawienia(); };
+        menu.Items.Add(pozycjaInter);
+        var pozycjaPrzec = new ToolStripMenuItem("Przecinki przed „że”, „który”, „bo”…") { Checked = przecinki, CheckOnClick = true };
+        pozycjaPrzec.CheckedChanged += delegate { przecinki = pozycjaPrzec.Checked; ZapiszUstawienia(); };
+        menu.Items.Add(pozycjaPrzec);
         menu.Items.Add("Edytuj wyjątki (programy)", null, delegate {
             if (!File.Exists(wyj)) File.WriteAllText(wyj, "# Nazwy programów, w których autokorekta ma nie działać, po jednej w linii\r\n", Encoding.UTF8);
             Process.Start("notepad.exe", "\"" + wyj + "\"");
@@ -115,7 +132,37 @@ static class Autokorekta
         IntPtr mod = GetModuleHandle(null);
         kbHook = SetWindowsHookEx(WH_KEYBOARD_LL, kbProc, mod, 0);
         mouseHook = SetWindowsHookEx(WH_MOUSE_LL, mouseProc, mod, 0);
+        ostatniHak = Environment.TickCount;
+        // Strażnik: Windows po cichu odłącza hak, gdy program raz odpowie za wolno (np. sprzątanie pamięci).
+        // Co 2 s: jeśli było wejście z klawiatury/myszy, którego hak nie widział – zakładamy go od nowa.
+        var straznik = new System.Windows.Forms.Timer { Interval = 2000 };
+        straznik.Tick += delegate {
+            var li = new LASTINPUTINFO { cbSize = (uint)Marshal.SizeOf(typeof(LASTINPUTINFO)) };
+            if (!GetLastInputInfo(ref li)) return;
+            if (unchecked((int)li.dwTime - ostatniHak) > 1500)
+            {
+                UnhookWindowsHookEx(kbHook); UnhookWindowsHookEx(mouseHook);
+                kbHook = SetWindowsHookEx(WH_KEYBOARD_LL, kbProc, mod, 0);
+                mouseHook = SetWindowsHookEx(WH_MOUSE_LL, mouseProc, mod, 0);
+                ostatniHak = Environment.TickCount; Reset();
+                try { File.AppendAllText(Path.Combine(katalog, "hak.log"), DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " hak podlaczony ponownie\r\n"); } catch { }
+            }
+        };
+        straznik.Start();
 
+        int isp = Array.IndexOf(args, "--sprawdz");   // diagnostyka: co program zrobi z podanymi słowami (wynik w sprawdz.txt)
+        if (isp >= 0)
+        {
+            var sb = new StringBuilder();
+            for (int i = isp + 1; i < args.Length; i++)
+            {
+                string w = args[i], lw = w.ToLowerInvariant(), z;
+                bool og = zamiany.TryGetValue(lw, out z);
+                sb.AppendLine(w + ": zamiana=" + (og ? z : "-") + " znane=" + Znane(lw) + " literowka=" + (Literowka(w) ?? "-"));
+            }
+            File.WriteAllText(Path.Combine(dir, "sprawdz.txt"), sb.ToString(), new UTF8Encoding(false));
+            return;
+        }
         int ip = Array.IndexOf(args, "--podglad");
         if (ip >= 0 && ip + 1 < args.Length) { Dymek.Podglad(args[ip + 1]); return; }
         if (Array.IndexOf(args, "--demo") >= 0)   // podgląd dymka do zrzutów: stoi 5 s w punkcie (300,300)
@@ -152,12 +199,37 @@ static class Autokorekta
 
     static IntPtr MouseHook(int code, IntPtr wParam, IntPtr lParam)
     {
+        ostatniHak = Environment.TickCount;
         int m = wParam.ToInt32();
         if (code >= 0 && (m == WM_LBUTTONDOWN || m == WM_RBUTTONDOWN || m == WM_MBUTTONDOWN)) Reset();
         return CallNextHookEx(mouseHook, code, wParam, lParam);
     }
 
-    static void Reset() { slowo.Clear(); ostatniOryginal = null; brudne = false; kropka = null; }
+    static void Reset() { slowo.Clear(); ostatniOryginal = null; brudne = false; kropka = null; poczatekZdania = false; poprzednie = null; spacjaPoSlowie = false; koniecCzeka = false; przedKropka = null; }
+
+    // ---------- interpunkcja i wielkie litery ----------
+    static bool wielkieLitery = true, interpunkcja = true, przecinki = false;   // przełączniki z menu (ustawienia.txt)
+    static bool poczatekZdania, koniecCzeka, spacjaPoSlowie, autoDuza;
+    static string przedKropka, poprzednie;
+    static Stopwatch spacjaKiedy = new Stopwatch();
+    // po tych skrótach z kropką zdanie się nie kończy
+    static readonly HashSet<string> SKROTY = new HashSet<string> { "np", "itd", "itp", "tzn", "tj", "tzw", "ul", "al", "pl", "dr", "mgr", "inż", "inz", "prof", "hab", "godz", "min", "sek", "tel", "nr", "str", "ok", "wg", "zob", "por", "tys", "mln", "mld", "zł", "zl", "gr", "ds", "im", "św", "sw", "ks", "os", "ust", "art", "pkt", "lit", "poz", "sp", "zoo", "oo", "in", "cd", "cdn", "br", "jw", "pt", "ww", "kpt", "płk", "plk", "gen", "bm", "pw", "red", "tłum", "wyd", "woj", "pow", "gm", "mies", "tyg", "pon", "wt", "śr", "czw", "pn", "sob", "ndz", "kol", "ob", "sz", "wsp", "jr", "sr", "dot", "zw", "ang", "łac", "niem", "fr", "ros", "etc", "vs", "ps", "nt", "przyp", "rys", "tab", "ryc", "zał", "zal", "jun", "sen" };
+    // przed nimi zwykle stoi przecinek (gdy łączą zdania)
+    static readonly HashSet<string> SPOJNIKI = new HashSet<string> { "że", "żeby", "żebym", "żebyś", "żebyśmy", "żebyście", "aby", "abym", "abyś", "abyśmy", "abyście", "bo", "ale", "lecz", "gdy", "kiedy", "jeśli", "jeżeli", "ponieważ", "gdyż", "zanim", "gdzie", "dlatego",
+        "który", "która", "które", "którego", "której", "któremu", "którym", "którą", "których", "którymi", "którzy" };
+    // po tych słowach przecinka przed spójnikiem nie stawiamy („mimo że”, „chyba że”, „od kiedy”, „w którym”)
+    static readonly HashSet<string> BEZ_PRZECINKA_PO = new HashSet<string> { "mimo", "chyba", "dlatego", "tak", "zwłaszcza", "szczególnie", "właśnie", "podczas", "wtedy", "teraz", "tylko", "jeszcze", "nawet", "dopiero", "zaraz", "potem", "a", "i", "oraz", "lub", "albo", "ani", "czy", "niż", "no", "to",
+        "od", "do", "na", "z", "ze", "w", "we", "za", "po", "przez", "dla", "o", "u", "przy", "nad", "pod", "przed", "bez", "aż", "co", "jak", "nie" };
+    // początek zdania, którego program sam nie widział (puste pole, kliknięcie za kropką): wielka litera na końcu słowa
+    static bool DoDuzej(string w)
+    {
+        return wielkieLitery && !autoDuza && w.Length > 0 && char.IsLower(w[0]) && !wyjatekSlowa && !Logowanie() && KontekstGotowy(slowoNr) == 1;
+    }
+    static bool JestSpojnikiem(string lw)
+    {
+        string x;
+        return SPOJNIKI.Contains(lw) || (zamiany.TryGetValue(lw, out x) && SPOJNIKI.Contains(x.ToLowerInvariant()));
+    }
 
     // „Brudne” słowo: była w nim cyfra, _, @, strzałka itp. (hasła, loginy, kod, adresy) – nie poprawiamy go do końca słowa.
     static bool brudne;
@@ -172,6 +244,7 @@ static class Autokorekta
 
     static IntPtr KeyboardHook(int code, IntPtr wParam, IntPtr lParam)
     {
+        ostatniHak = Environment.TickCount;
         if (code < 0) return CallNextHookEx(kbHook, code, wParam, lParam);
         var k = (KBDLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(KBDLLHOOKSTRUCT));
         int msg = wParam.ToInt32();
@@ -230,8 +303,8 @@ static class Autokorekta
                 pominJednorazowo = orig.ToLowerInvariant();   // uczymy się dopiero, gdy to słowo zostanie zatwierdzone bez zmian (Popraw)
                 return true;
             }
-            ostatniOryginal = null;
-            if (slowo.Length > 0) slowo.Length--; else brudne = true;   // kasujesz poprzednie słowo: nie znamy jego początku
+            ostatniOryginal = null; poprzednie = null; spacjaPoSlowie = false; koniecCzeka = false; przedKropka = null;
+            if (slowo.Length > 0) slowo.Length--; else { brudne = true; poczatekZdania = false; }   // kasujesz poprzednie słowo: nie znamy jego początku
             return false;
         }
 
@@ -242,12 +315,23 @@ static class Autokorekta
             if (altGr) { char p; if (!ALTGR.TryGetValue(c, out p)) { Reset(); brudne = true; return false; } c = p; }
             if (shift ^ caps) c = char.ToUpperInvariant(c);
             if (kropka != null) { kropka = null; brudne = true; }   // litera zaraz po kropce: adres/plik („zolty.pl”)
-            if (slowo.Length == 0) SprawdzHasloWTle();   // pierwsza litera: sprawdzamy pole hasła z wyprzedzeniem
+            przedKropka = null; koniecCzeka = false; spacjaPoSlowie = false;
+            bool duza = false;
+            if (slowo.Length == 0)
+            {
+                SprawdzHasloWTle(c);                     // pierwsza litera: w tle hasło + czy to początek zdania
+                wyjatekSlowa = WyjatekAktywny();
+                autoDuza = false;
+                // początek zdania (po „. ”, „! ”, „? ”, Enterze): pierwsza litera wielka
+                if (poczatekZdania && wielkieLitery && char.IsLower(c) && !brudne && !wyjatekSlowa && !Logowanie())
+                { c = char.ToUpperInvariant(c); duza = true; autoDuza = true; }
+            }
+            poczatekZdania = false;
             slowo.Append(c);
-            if (slowo.Length == 1) wyjatekSlowa = WyjatekAktywny();
             if (animacja && slowo.Length >= 2 && !brudne && !wyjatekSlowa && !Logowanie()) ZrzutWTle(slowo.Length);
             ostatniOryginal = null;
             if (slowo.Length > 40) { slowo.Clear(); brudne = true; }
+            if (duza) { var l = new List<INPUT>(); DodajZnak(l, c); Wyslij(delegate { return l; }, l, true, null); return true; }
             return false;
         }
 
@@ -256,21 +340,59 @@ static class Autokorekta
         {
             ostatniOryginal = null;
             string czeka = kropka; kropka = null;
-            if (Logowanie()) { if (vk == 0x0D) logowanie.Reset(); slowo.Clear(); brudne = false; return false; }
+            string przedK = przedKropka; przedKropka = null;
+            bool byloKoniec = koniecCzeka; koniecCzeka = false;
+            bool poSpacji = spacjaPoSlowie && slowo.Length == 0;
+            bool podwojna = poSpacji && vk == 0x20 && spacjaKiedy.ElapsedMilliseconds < 450;
+            spacjaPoSlowie = false;
+            if (Logowanie()) { if (vk == 0x0D) logowanie.Reset(); slowo.Clear(); brudne = false; poczatekZdania = false; poprzednie = null; return false; }
+
+            // podwójna spacja po słowie → „. ” (jak w telefonie)
+            if (podwojna && interpunkcja && !wyjatekSlowa)
+            {
+                poprzednie = null; poczatekZdania = true;
+                var l = new List<INPUT>(); DodajVk(l, 0x08); DodajZnak(l, '.'); DodajZnak(l, ' ');
+                Wyslij(delegate { return l; }, l, true, null);
+                return true;
+            }
+            // spacja przed przecinkiem, ! albo ? → przyklej znak do słowa („tak ,” → „tak,”)
+            char zn = (vk == 0xBC && !shift) ? ',' : (shift && vk == 0x31) ? '!' : (shift && vk == 0xBF) ? '?' : '\0';
+            if (zn != '\0' && poSpacji && interpunkcja && !wyjatekSlowa)
+            {
+                poprzednie = null; koniecCzeka = zn != ',';
+                var l = new List<INPUT>(); DodajVk(l, 0x08); DodajZnak(l, zn);
+                Wyslij(delegate { return l; }, l, true, null);
+                return true;
+            }
+
+            // czy po tym klawiszu zaczyna się nowe zdanie
+            if (vk == 0x0D) poczatekZdania = true;
+            else if (vk == 0x20 && przedK != null) poczatekZdania = przedK.Length >= 2 && !SKROTY.Contains(przedK.ToLowerInvariant());
+            else if (vk == 0x20 && byloKoniec) poczatekZdania = true;
+            else if (vk != 0x20) poczatekZdania = false;
+            if (shift && (vk == 0x31 || vk == 0xBF)) koniecCzeka = true;   // „!” „?”: koniec zdania, jeśli dalej spacja
+
             if (czeka != null && (vk == 0x20 || vk == 0x0D))           // „slowo.” + spacja/Enter: dopiero teraz poprawiamy
-                return Popraw(k, vk, czeka, ".");
-            if (brudne) { brudne = false; slowo.Clear(); return false; }
+            { poprzednie = null; return Popraw(k, vk, czeka, ".", false, autoDuza, DoDuzej(czeka)); }
+            if (brudne) { brudne = false; slowo.Clear(); poprzednie = null; return false; }
             if (vk == 0xBE && !shift)                                  // kropka: czekamy, co będzie dalej
             {
+                przedKropka = slowo.ToString();
                 if (slowo.Length >= 2) kropka = slowo.ToString();
-                slowo.Clear();
+                slowo.Clear(); poprzednie = null;
                 return false;
             }
             string w = slowo.ToString(); slowo.Clear();
-            if (Logowanie()) { if (vk == 0x0D) logowanie.Reset(); return false; }
-            return Popraw(k, vk, w, "");
+            string lw = w.ToLowerInvariant();
+            // przecinek przed spójnikiem: „wiem że” → „wiem, że” (tylko gdy słowa szły po sobie ze spacją)
+            bool przec = przecinki && vk == 0x20 && w.Length > 0 && poprzednie != null
+                         && !BEZ_PRZECINKA_PO.Contains(poprzednie) && !JestSpojnikiem(poprzednie) && JestSpojnikiem(lw) && !wyjatekSlowa;
+            poprzednie = (vk == 0x20 && w.Length > 0) ? lw : null;
+            if (vk == 0x20 && w.Length > 0) { spacjaPoSlowie = true; spacjaKiedy.Restart(); }
+            return Popraw(k, vk, w, "", przec, autoDuza, DoDuzej(w));
         }
 
+        poczatekZdania = false; poprzednie = null; spacjaPoSlowie = false; koniecCzeka = false; przedKropka = null;
         if (CzyTerminator(vk, shift)) { slowo.Clear(); ostatniOryginal = null; kropka = null; brudne = false; return false; }   // np. spacja z jeszcze trzymanym AltGr
         if (vk == 0x32 && shift && !ctrl && !alt) logowanie.Restart();   // „@”
         // Cyfry, _, @, -, strzałki, skróty…: słowo niepewne, nie poprawiamy go
@@ -287,7 +409,7 @@ static class Autokorekta
         return false;                                                      // „/” i „'” NIE: ścieżki, adresy, „don't”
     }
 
-    static bool Popraw(KBDLLHOOKSTRUCT k, int vk, string orig, string sufiks)
+    static bool Popraw(KBDLLHOOKSTRUCT k, int vk, string orig, string sufiks, bool przecinek = false, bool autoD = false, bool doDuzej = false)
     {
         if (orig.Length < 2) return false;
         string lower = orig.ToLowerInvariant();
@@ -300,8 +422,10 @@ static class Autokorekta
         // Literówki: tylko słowa pisane małymi literami, od 4 liter, nieznane w SJP ani po angielsku
         bool cofalneTu = vk != 0x09 && vk != 0x0D;
         // 3 litery: tylko ogonki (patrz Literowka). Przy Enter/Tab żadnych literówek: tam często jest zaznaczona podpowiedź.
-        bool literowka = !ogonki && cofalneTu && orig.Length >= 3 && orig == lower && !Znane(lower);
-        if (!ogonki && !literowka) return false;
+        // wielka litera dodana przez nas na początku zdania nie blokuje poprawiania literówek
+        bool maleLitery = orig == lower || (autoD && orig.Substring(1) == lower.Substring(1));
+        bool literowka = !ogonki && cofalneTu && orig.Length >= 3 && maleLitery && !Znane(lower);
+        if (!ogonki && !literowka && !przecinek && !doDuzej) return false;
         if (WyjatekAktywny()) return false;
 
         string o = orig, z = pop, suf = sufiks;
@@ -318,11 +442,25 @@ static class Autokorekta
         int nr = slowoNr;
         Wyslij(delegate {
             if (CzyHaslo(nr)) return new List<INPUT>(koniec);   // kursor w polu hasła: nic nie zmieniamy
-            string p = ogonki ? z : Literowka(o);
+            string p = ogonki ? z : literowka ? Literowka(o) : null;
             var lista = new List<INPUT>();
+            if (przecinek)
+            {
+                // „wiem ze” → „wiem, że”: kasujemy słowo i spację przed nim, wpisujemy „, ” + słowo (bez cofania)
+                string fin = (p != null && p != o) ? Wielkosc(o, p) : o;
+                if (SPOJNIKI.Contains(fin.ToLowerInvariant()))
+                {
+                    for (int i = 0; i < o.Length + 1; i++) DodajVk(lista, 0x08);
+                    DodajZnak(lista, ','); DodajZnak(lista, ' ');
+                    foreach (char ch in fin) DodajZnak(lista, ch);
+                    lista.AddRange(koniec);
+                    return lista;
+                }
+            }
+            if (doDuzej) { string baza = (p != null && p != o) ? p : o; p = char.ToUpperInvariant(baza[0]) + baza.Substring(1); }
             if (p != null && p != o)
             {
-                p = Wielkosc(o, p);
+                if (!doDuzej) p = Wielkosc(o, p);
                 Podmien(lista, o + suf, p + suf, 0);
                 wynik[0] = p;
                 if (animacja && cofalne) zdj[0] = WezZrzut(idKlawisza);   // gotowe zdjęcie z pisania (0 ms); brak = bez animacji
@@ -338,6 +476,25 @@ static class Autokorekta
     }
 
     static string katalog;
+    static string PlikUst() { return Path.Combine(katalog, "ustawienia.txt"); }
+    static void WczytajUstawienia()
+    {
+        try
+        {
+            if (!File.Exists(PlikUst())) return;
+            foreach (var l in File.ReadAllLines(PlikUst()))
+            {
+                var p = l.Split('='); if (p.Length != 2) continue;
+                bool v = p[1].Trim() == "1";
+                switch (p[0].Trim()) { case "animacja": animacja = v; break; case "wielkie": wielkieLitery = v; break; case "interpunkcja": interpunkcja = v; break; case "przecinki": przecinki = v; break; }
+            }
+        }
+        catch { }
+    }
+    static void ZapiszUstawienia()
+    {
+        try { File.WriteAllText(PlikUst(), "animacja=" + (animacja ? 1 : 0) + "\r\nwielkie=" + (wielkieLitery ? 1 : 0) + "\r\ninterpunkcja=" + (interpunkcja ? 1 : 0) + "\r\nprzecinki=" + (przecinki ? 1 : 0) + "\r\n"); } catch { }
+    }
     // zamiany + wlasne + wyjątki + nauczone; wołane na starcie i z menu
     static void WczytajListy()
     {
@@ -405,6 +562,7 @@ static class Autokorekta
 
     // ---------- literówki ----------
     static ulong[] znane = new ulong[0];
+    static HashSet<string> ANGIELSKIE = new HashSet<string>();   // angielskie.txt: do odmiany „usera”, „commitów”
     static Dictionary<string, int> slownik = new Dictionary<string, int>();
     const string ALFABET = "aąbcćdeęfghijklłmnńoóprsśtuwyzźżqvx";
     static readonly string[] RZEDY = { "qwertyuiop", "asdfghjkl", "zxcvbnm" };
@@ -424,7 +582,7 @@ static class Autokorekta
             if (w.Length - k.Length >= 3 && w.EndsWith(k, StringComparison.Ordinal))
             {
                 string rdzen = w.Substring(0, w.Length - k.Length);
-                if (Array.BinarySearch(znane, Hash(rdzen)) >= 0) return true;   // „userze” → „user”
+                if (rdzen.Length >= 4 && ANGIELSKIE.Contains(rdzen)) return true;   // „userze” → „user” (ale nie „raize” = „rai” + „ze”)
             }
         return false;
     }
@@ -514,29 +672,79 @@ static class Autokorekta
 
     // Sprawdzanie pola hasła trwa 20–200 ms (rozmowa z innym programem), więc robimy je w tle od pierwszej litery słowa.
     static readonly object hasloLock = new object();
-    static int slowoNr, hasloNr = -1; static bool hasloWynik;
-    static void SprawdzHasloWTle()
+    static int slowoNr, hasloNr = -1, kontWynik = -1; static bool hasloWynik;
+    static void SprawdzHasloWTle(char pierwsza = '\0')
     {
         int nr = ++slowoNr;
-        System.Threading.ThreadPool.QueueUserWorkItem(delegate { bool h = PoleHasla(); lock (hasloLock) { if (nr > hasloNr) { hasloNr = nr; hasloWynik = h; } } });
+        System.Threading.ThreadPool.QueueUserWorkItem(delegate {
+
+            int kont; bool h = AnalizaPola(pierwsza, out kont);
+            lock (hasloLock) { if (nr > hasloNr) { hasloNr = nr; hasloWynik = h; kontWynik = kont; } }
+        });
+    }
+    // 1 = słowo zaczyna zdanie (puste pole, nowa linia, po „. ” „! ” „? ”), 0 = nie, -1 = nie wiadomo / jeszcze nie gotowe
+    static int KontekstGotowy(int nr) { lock (hasloLock) { return hasloNr == nr ? kontWynik : -1; } }
+
+    static bool AnalizaPola(char pierwsza, out int kont)
+    {
+        kont = -1;
+        try
+        {
+            var el = System.Windows.Automation.AutomationElement.FocusedElement;
+            if (el == null) return false;
+            bool h = (bool)el.GetCurrentPropertyValue(System.Windows.Automation.AutomationElement.IsPasswordProperty);
+            string klasa = el.Current.ClassName ?? "";
+            if (!h && klasa.IndexOf("Omnibox", StringComparison.OrdinalIgnoreCase) >= 0) h = true;
+            if (!h && pierwsza != '\0')
+                for (int proba = 0; proba < 5; proba++)
+                {
+                    kont = Kontekst(el, pierwsza);
+                    if (kont != -2) break;
+                    System.Threading.Thread.Sleep(15);
+                }
+            if (kont == -2) kont = -1;
+            Log("pole: haslo=" + h + " kontekst=" + kont + " klasa=" + klasa);
+            return h;
+        }
+        catch (Exception ex) { Log("pole blad: " + ex.GetType().Name + " " + ex.Message); return false; }
+    }
+
+    static int Kontekst(System.Windows.Automation.AutomationElement el, char c)
+    {
+        object pat;
+        if (!el.TryGetCurrentPattern(System.Windows.Automation.TextPattern.Pattern, out pat)) return -1;
+        var tp = (System.Windows.Automation.TextPattern)pat;
+        var sel = tp.GetSelection();
+        if (sel == null || sel.Length == 0) return -1;
+        var r = sel[0].Clone();
+        r.MoveEndpointByRange(System.Windows.Automation.Text.TextPatternRangeEndpoint.End, r, System.Windows.Automation.Text.TextPatternRangeEndpoint.Start);
+        r.MoveEndpointByUnit(System.Windows.Automation.Text.TextPatternRangeEndpoint.Start, System.Windows.Automation.Text.TextUnit.Character, -40);
+        string b = r.GetText(80) ?? "";
+        // Odczyt uznajemy tylko, gdy na końcu widać zaczęte słowo, zaczynające się od wpisanej litery
+        // (Chrome potrafi zwrócić pusty tekst, co wyglądałoby jak puste pole i dawało „No To Zobaczmy”).
+        int kon = b.Length; while (kon > 0 && char.IsLetter(b[kon - 1])) kon--;
+        if (kon == b.Length) return -2;                                              // litery jeszcze nie widać – spróbuj za chwilę
+        if (char.ToLowerInvariant(b[kon]) != char.ToLowerInvariant(c)) return -1;
+        b = b.Substring(0, kon);
+        if (b.Length == 0) return 1;                                         // puste pole
+        string t = b.TrimEnd(' ', '\t', '\u00A0');
+        if (t.Length == 0) return 1;
+        char ost = t[t.Length - 1];
+        if (ost == '\n' || ost == '\r' || ost == '\v' || ost == '\u2029') return 1;  // nowa linia
+        if (t.Length == b.Length) return 0;                                  // bez spacji przed słowem: środek czegoś
+        if (ost == '!' || ost == '?') return 1;
+        if (ost == '.')
+        {
+            int i = t.Length - 1; while (i > 0 && char.IsLetter(t[i - 1])) i--;
+            string sl = t.Substring(i, t.Length - 1 - i).ToLowerInvariant();
+            return (sl.Length >= 2 && !SKROTY.Contains(sl)) ? 1 : 0;
+        }
+        return 0;
     }
     static bool CzyHaslo(int nr)
     {
         lock (hasloLock) { if (hasloNr == nr) return hasloWynik; }
-        return PoleHasla();
-    }
-
-    static bool PoleHasla()
-    {
-        try
-        {
-            var el = System.Windows.Automation.AutomationElement.FocusedElement;
-            bool h = el != null && (bool)el.GetCurrentPropertyValue(System.Windows.Automation.AutomationElement.IsPasswordProperty);
-            if (!h && el != null && el.Current.ClassName != null && el.Current.ClassName.IndexOf("Omnibox", StringComparison.OrdinalIgnoreCase) >= 0) h = true;
-            Log("pole hasla: " + h + " typ=" + (el == null ? "null" : el.Current.ControlType.ProgrammaticName + " klasa=" + el.Current.ClassName));
-            return h;
-        }
-        catch (Exception ex) { Log("pole hasla blad: " + ex.GetType().Name + " " + ex.Message); return false; }
+        int k; return AnalizaPola('\0', out k);
     }
 
     static Dymek dymek; static Nakladka nakladka; static bool animacja = true; static bool wyjatekSlowa;
@@ -642,7 +850,8 @@ static class Autokorekta
     // Klawisze zatrzymane w czasie poprawki przechodzą obok haka – odtwarzamy z nich bufor bieżącego słowa.
     static void Odtworz(List<INPUT> zd)
     {
-        Reset();
+        // bufor zostaje (np. wielka litera dodana na początku zdania), dopisujemy do niego zatrzymane litery
+        ostatniOryginal = null; kropka = null;
         bool sh = Wcisniety(0x10), ct = Wcisniety(0x11), al = Wcisniety(0x12), ag = Wcisniety(0xA5), caps = (GetKeyState(0x14) & 1) != 0;
         foreach (var i in zd)
         {

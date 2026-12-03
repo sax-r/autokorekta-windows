@@ -10,6 +10,10 @@ Wbudowana autokorekta Windows nie obsługuje polskiego na zwykłej klawiaturze, 
 - **Literówki**: `czasme` → `czasem`, `zawsz` → `zawsze`, `porpawnei` → `poprawnie`.
 - **Typowe błędy**: `poprostu` → `po prostu`, `napewno` → `na pewno`, `wogóle` → `w ogóle`, `kturzy` → `którzy` (lista w `wlasne.txt`, możesz dopisywać swoje).
 
+- **Wielka litera na początku zdania**: po kropce, `!`, `?`, w nowej linii i na początku pustego pola (`no to` → `No to`).
+- **Interpunkcja**: dwie spacje zamieniają się w `. `, spacja przed `,` `!` `?` znika.
+- **Przecinki przed spójnikami** (`że`, `który`, `bo`…): domyślnie wyłączone, włączysz w menu ikony.
+
 Poprawka pojawia się po spacji, Enterze albo znaku interpunkcyjnym. Poprawione słowo na chwilę się rozmywa, żebyś zauważył zmianę.
 
 ## Czego nie rusza
@@ -33,7 +37,7 @@ Poprawka pojawia się po spacji, Enterze albo znaku interpunkcyjnym. Poprawione 
    Windows może ostrzec, że program jest nieznany (nie jest podpisany certyfikatem): kliknij „Więcej informacji” → „Uruchom mimo to”.
 3. Żeby startował z Windows: naciśnij `Win+R`, wpisz `shell:startup` i wrzuć tam skrót do `Autokorekta.exe`.
 
-Kliknięcie ikony włącza i wyłącza autokorektę. Prawy przycisk otwiera menu: animacja, wyjątki, nauczone słowa, ponowne wczytanie list.
+Kliknięcie ikony włącza i wyłącza autokorektę. Prawy przycisk otwiera menu: animacja, wielkie litery, interpunkcja, przecinki, wyjątki, nauczone słowa, ponowne wczytanie list.
 
 Wymagania: Windows 10 lub 11 z .NET Framework 4.x (jest w systemie). Zakłada polski układ klawiatury „Polski (programisty)”.
 
@@ -49,13 +53,13 @@ Potrzebne: Node.js (do wygenerowania słowników) i Windows (kompilator `csc` z 
    - słownik odmian SJP.PL: <https://sjp.pl/sl/odmiany/> → rozpakuj do `dane/sjp/` (plik `odm.txt`),
    - listy częstości słów: [`pl_full.txt`](https://github.com/hermitdave/FrequencyWords/blob/master/content/2018/pl/pl_full.txt) i [`en_50k.txt`](https://github.com/hermitdave/FrequencyWords/blob/master/content/2018/en/en_50k.txt) → do `dane/`.
 2. `node generuj.js` tworzy `zamiany.txt` (brakujące polskie znaki).
-3. `node generuj-slownik.js` tworzy `slownik.txt` i `znane.bin` (literówki i znane słowa).
+3. `node generuj-slownik.js` tworzy `slownik.txt`, `znane.bin` i `angielskie.txt` (literówki, znane słowa, angielskie słowa do odmiany).
 4. `kompiluj.cmd` tworzy `Autokorekta.exe`.
 
 ## Licencje
 
 - Kod programu: [MIT](LICENSE).
-- Słowniki (`zamiany.txt`, `slownik.txt`, `znane.bin`) są wygenerowane z danych:
+- Słowniki (`zamiany.txt`, `slownik.txt`, `znane.bin`, `angielskie.txt`) są wygenerowane z danych:
   - [Słownik SJP.PL](https://sjp.pl), wersja „odmiany słów” (CC BY 4.0, a także GPL 2, LGPL 2.1, Apache 2.0),
   - [FrequencyWords](https://github.com/hermitdave/FrequencyWords) autorstwa Hermit Dave, na podstawie napisów z OpenSubtitles (CC BY-SA 4.0),
 

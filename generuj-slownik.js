@@ -48,4 +48,8 @@ fs.writeFileSync(path.join(__dirname, 'slownik.txt'), slownik.join('\n') + '\n',
 const buf = Buffer.alloc(znane.size * 8); let o = 0;
 for (const w of znane) { const [h1, h2] = hash(w); buf.writeUInt32LE(h2, o); buf.writeUInt32LE(h1, o + 4); o += 8; }
 fs.writeFileSync(path.join(__dirname, 'znane.bin'), buf);
+// angielskie.txt: 20 tys. najczęstszych angielskich słów od 4 liter – do polskiej odmiany („usera”, „commitów”)
+const ang = fs.readFileSync(path.join(D, 'en_50k.txt'), 'utf8').split(/\r?\n/).slice(0, 20000)
+  .map(l => l.split(' ')[0]).filter(w => w.length >= 4 && /^[a-z]+$/.test(w));
+fs.writeFileSync(path.join(__dirname, 'angielskie.txt'), ang.join('\n') + '\n', 'utf8');
 console.log(`znane: ${znane.size} (SJP ${sjp}), słownik kandydatów: ${slownik.length}`);
