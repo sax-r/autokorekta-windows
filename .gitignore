@@ -1,0 +1,11 @@
+# dane źródłowe i wygenerowane słowniki (są w paczce z Releases)
+dane/
+zamiany.txt
+slownik.txt
+znane.bin
+# program i pliki prywatne użytkownika
+*.exe
+nauczone.txt
+cofniete.txt
+test.log
+*.zip

@@ -1,0 +1,381 @@
+# Własne poprawki: zle<TAB>dobrze, po jednej w linii. Możesz dopisywać swoje (po zmianie: menu ikony → Wczytaj listy ponownie).
+poprostu	po prostu
+napewno	na pewno
+narazie	na razie
+wporządku	w porządku
+wporzadku	w porządku
+wogóle	w ogóle
+wogole	w ogóle
+wogule	w ogóle
+odrazu	od razu
+wkońcu	w końcu
+wkoncu	w końcu
+conajmniej	co najmniej
+conajwyżej	co najwyżej
+przedewszystkim	przede wszystkim
+pozatym	poza tym
+naprzykład	na przykład
+naprzyklad	na przykład
+niewiem	nie wiem
+niewiedziałem	nie wiedziałem
+nielubię	nie lubię
+niemogę	nie mogę
+niemoge	nie mogę
+poczym	po czym
+# Pisane łącznie zamiast osobno
+spowrotem	z powrotem
+zpowrotem	z powrotem
+niewiadomo	nie wiadomo
+codzień	co dzień
+codzien	co dzień
+nacodzień	na co dzień
+poraz	po raz
+wzamian	w zamian
+dozobaczenia	do zobaczenia
+niemam	nie mam
+niebardzo	nie bardzo
+niezabardzo	nie za bardzo
+nierozumiem	nie rozumiem
+niebyło	nie było
+niedowiary	nie do wiary
+niemożesz	nie możesz
+niemozesz	nie możesz
+niemożemy	nie możemy
+niejestem	nie jestem
+niebędzie	nie będzie
+niebedzie	nie będzie
+niebędę	nie będę
+niebede	nie będę
+niechcę	nie chcę
+niemusisz	nie musisz
+niewiemy	nie wiemy
+niepamiętam	nie pamiętam
+niepamietam	nie pamiętam
+niechciałem	nie chciałem
+niechciałam	nie chciałam
+niemogłem	nie mogłem
+niemoglem	nie mogłem
+niemogłam	nie mogłam
+niewiedziałam	nie wiedziałam
+niewiedzialem	nie wiedziałem
+nietylko	nie tylko
+niezawsze	nie zawsze
+nieżyje	nie żyje
+niezyje	nie żyje
+byćmoże	być może
+bycmoze	być może
+zabardzo	za bardzo
+zadużo	za dużo
+zaduzo	za dużo
+zamało	za mało
+zamalo	za mało
+zapóźno	za późno
+zachwilę	za chwilę
+zachwile	za chwilę
+zato	za to
+zaco	za co
+conieco	co nieco
+coprawda	co prawda
+conajwyzej	co najwyżej
+conajmiej	co najmniej
+naszczęście	na szczęście
+naszczescie	na szczęście
+nazewnątrz	na zewnątrz
+nazewnatrz	na zewnątrz
+nazawsze	na zawsze
+napoczątku	na początku
+napoczatku	na początku
+nabieżąco	na bieżąco
+nabiezaco	na bieżąco
+naserio	na serio
+naprzemian	na przemian
+napewo	na pewno
+dokońca	do końca
+dotego	do tego
+tymbardziej	tym bardziej
+tymsamym	tym samym
+tymrazem	tym razem
+takjak	tak jak
+taknaprawdę	tak naprawdę
+taknaprawde	tak naprawdę
+jakgdyby	jak gdyby
+jaknajbardziej	jak najbardziej
+jaknajszybciej	jak najszybciej
+jaknajlepiej	jak najlepiej
+mimoto	mimo to
+wkółko	w kółko
+wrazie	w razie
+wśrodku	w środku
+wsrodku	w środku
+wpełni	w pełni
+wzasadzie	w zasadzie
+wsumie	w sumie
+wtym	w tym
+wczym	w czym
+wtrakcie	w trakcie
+wpobliżu	w pobliżu
+wzwiazku	w związku
+wszczególności	w szczególności
+wskrócie	w skrócie
+wmiarę	w miarę
+wmiare	w miarę
+wogle	w ogóle
+zdaleka	z daleka
+zdala	z dala
+ztego	z tego
+ztym	z tym
+zreguły	z reguły
+zpowodu	z powodu
+zpewnością	z pewnością
+zewzględu	ze względu
+zewzgledu	ze względu
+pokolei	po kolei
+popierwsze	po pierwsze
+pocichu	po cichu
+pokryjomu	po kryjomu
+podwzględem	pod względem
+odkiedy	od kiedy
+oddawna	od dawna
+odniedawna	od niedawna
+odziwo	o dziwo
+bezwzględu	bez względu
+bezprzerwy	bez przerwy
+bezproblemu	bez problemu
+apropo	a propos
+# Klasyczne błędy językowe
+wziąść	wziąć
+wziąśc	wziąć
+wziasc	wziąć
+wziełem	wziąłem
+wziołem	wziąłem
+wzioł	wziął
+poszłem	poszedłem
+poszlem	poszedłem
+wyszłem	wyszedłem
+wyszlem	wyszedłem
+przyszłem	przyszedłem
+przyszlem	przyszedłem
+doszłem	doszedłem
+weszłem	wszedłem
+włanczać	włączać
+wlanczac	włączać
+włancza	włącza
+włanczam	włączam
+włanczyć	włączyć
+wyłanczać	wyłączać
+wyłancza	wyłącza
+wyłanczam	wyłączam
+wyłanczyć	wyłączyć
+wymyśleć	wymyślić
+wymyslec	wymyślić
+rozumię	rozumiem
+umię	umiem
+umią	umieją
+rozumią	rozumieją
+ludzią	ludziom
+rodzicą	rodzicom
+klientą	klientom
+nadzieji	nadziei
+szyji	szyi
+opini	opinii
+histori	historii
+orginalny	oryginalny
+orginalna	oryginalna
+orginalne	oryginalne
+orginalnie	oryginalnie
+orginał	oryginał
+pojedyńczy	pojedynczy
+pojedyńcza	pojedyncza
+pojedyńcze	pojedyncze
+pojedyńczo	pojedynczo
+standart	standard
+standartowo	standardowo
+przynajmiej	przynajmniej
+bynajmiej	bynajmniej
+swetr	sweter
+lubieć	lubić
+powinnien	powinien
+powienien	powinien
+powinnienem	powinienem
+powinnieneś	powinieneś
+powinnienes	powinieneś
+powiniśmy	powinniśmy
+powinismy	powinniśmy
+# Błędy ortograficzne: ó/u, rz/ż, ch/h, ą/om, ę/en
+kturzy	którzy
+ktury	który
+ktura	która
+kture	które
+kturego	którego
+kturej	której
+kturym	którym
+kturych	których
+rzaden	żaden
+rzadna	żadna
+rzadnego	żadnego
+rzadnej	żadnej
+rzadnych	żadnych
+żadko	rzadko
+żecz	rzecz
+żeczy	rzeczy
+dobże	dobrze
+spójż	spójrz
+spujrz	spójrz
+pożądku	porządku
+pożądek	porządek
+ochyda	ohyda
+ochydny	ohydny
+przecierz	przecież
+poniewarz	ponieważ
+równierz	również
+tesz	też
+muj	mój
+muwi	mówi
+muwię	mówię
+muwić	mówić
+muwisz	mówisz
+pużniej	później
+puźniej	później
+puźno	późno
+pujdę	pójdę
+pujde	pójdę
+pujdzie	pójdzie
+pujdziemy	pójdziemy
+pujdziesz	pójdziesz
+pujść	pójść
+pujsc	pójść
+sprubuj	spróbuj
+sprubować	spróbować
+prubować	próbować
+hyba	chyba
+hodzi	chodzi
+hodź	chodź
+hcę	chcę
+hciałbym	chciałbym
+hwila	chwila
+chumor	humor
+chałas	hałas
+bochater	bohater
+cherbata	herbata
+charmonogram	harmonogram
+kożystać	korzystać
+skożystać	skorzystać
+kożyść	korzyść
+tszeba	trzeba
+pszepraszam	przepraszam
+pszez	przez
+jerzeli	jeżeli
+rzeby	żeby
+urzywać	używać
+urzyć	użyć
+urzytkownik	użytkownik
+użądzenie	urządzenie
+morzesz	możesz
+morzemy	możemy
+pomuc	pomóc
+pomuż	pomóż
+mugł	mógł
+wrucić	wrócić
+wrucic	wrócić
+wruci	wróci
+wrucę	wrócę
+durzo	dużo
+szczegulnie	szczególnie
+muzg	mózg
+bendzie	będzie
+bendę	będę
+bende	będę
+bendziesz	będziesz
+wienc	więc
+wiencej	więcej
+piniądze	pieniądze
+pieniondze	pieniądze
+piniondze	pieniądze
+dzienkuję	dziękuję
+dzienki	dzięki
+zdjencie	zdjęcie
+ksiąszka	książka
+męszczyzna	mężczyzna
+meszczyzna	mężczyzna
+karzdy	każdy
+karzdego	każdego
+łużko	łóżko
+kszesło	krzesło
+dżwi	drzwi
+dźwi	drzwi
+dzwi	drzwi
+wieżyć	wierzyć
+wieżysz	wierzysz
+uwieżyć	uwierzyć
+uwiezyc	uwierzyć
+fszystko	wszystko
+zafsze	zawsze
+pierszy	pierwszy
+piersza	pierwsza
+piersze	pierwsze
+pierszego	pierwszego
+napierw	najpierw
+dopiro	dopiero
+dzisiej	dzisiaj
+wczorej	wczoraj
+tutej	tutaj
+# Zły ogonek (ź zamiast ż, ł zamiast l)
+juź	już
+teź	też
+moźe	może
+źeby	żeby
+cóź	cóż
+jeśłi	jeśli
+# Częste literówki (działają też na początku zdania, gdzie zwykła korekta literówek jest wyłączona)
+wszysko	wszystko
+wszytsko	wszystko
+wszsytko	wszystko
+wszyskie	wszystkie
+wszytkie	wszystkie
+wszyskich	wszystkich
+wszytkich	wszystkich
+wszyskim	wszystkim
+wszycy	wszyscy
+jescze	jeszcze
+jeszzce	jeszcze
+jeszczcze	jeszcze
+nei	nie
+cyz	czy
+ejst	jest
+jset	jest
+jsetem	jestem
+jestme	jestem
+jka	jak
+ajk	jak
+gdize	gdzie
+tkai	taki
+tearz	teraz
+terza	teraz
+tlyko	tylko
+tlko	tylko
+tylo	tylko
+dzisaj	dzisiaj
+dziasiaj	dzisiaj
+włąśnie	właśnie
+właśnei	właśnie
+barzdo	bardzo
+bardoz	bardzo
+badrzo	bardzo
+brdzo	bardzo
+dobzre	dobrze
+dorbze	dobrze
+dobrez	dobrze
+kótry	który
+któy	który
+ktróy	który
+rpzez	przez
+porblem	problem
+probelm	problem
+cyzli	czyli
+ponieaż	ponieważ
+rónież	również
+pozdrawaim	pozdrawiam
+pozdraiwam	pozdrawiam
+pozdrwiam	pozdrawiam
+pozrdawiam	pozdrawiam
+zle	źle

@@ -1,0 +1,15 @@
+# Programy, w których autokorekta nie działa (nazwa procesu, po jednej w linii)
+WindowsTerminal
+cmd
+powershell
+pwsh
+conhost
+Code
+mstsc
+putty
+KeePassXC
+Bitwarden
+1Password
+vmconnect
+VirtualBoxVM
+Notepad
