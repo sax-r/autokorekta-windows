@@ -299,8 +299,8 @@ static class Autokorekta
                 var lista = new List<INPUT>();
                 Podmien(lista, popr + suf, orig + suf, 1);   // +1: spacja/znak po poprawce
                 Wyslij(delegate { return lista; }, null, true, null);
-                slowo.Clear(); if (suf.Length == 0) slowo.Append(orig);
-                pominJednorazowo = orig.ToLowerInvariant();   // uczymy się dopiero, gdy to słowo zostanie zatwierdzone bez zmian (Popraw)
+                slowo.Clear();   // spacja po słowie już stoi: następne litery to nowe słowo
+                Naucz(orig.ToLowerInvariant());   // cofnięcie liczy się od razu (wcześniej tylko po drugiej spacji, więc prawie nigdy)
                 return true;
             }
             ostatniOryginal = null; poprzednie = null; spacjaPoSlowie = false; koniecCzeka = false; przedKropka = null;
